@@ -35,7 +35,8 @@ defmodule Server do
   end
 
   defp handle_client(client) do
-    _data = recv_all(client)
+    data = recv_all(client)
+    IO.inspect(data, label: "Data from #{inspect(client)}")
     :gen_tcp.send(client, "+PONG\r\n")
     handle_client(client)
   end
@@ -44,8 +45,11 @@ defmodule Server do
     case :gen_tcp.recv(client, 0) do
       {:ok, packet} ->
         [packet | payload]
+
       {:error, :closed} ->
-        Enum.reverse(payload)
+        payload
+        |> Enum.reverse()
+        |> Enum.join()
     end
   end
 end
