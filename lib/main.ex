@@ -21,7 +21,19 @@ defmodule Server do
     # # Since the tester restarts your program quite often, setting SO_REUSEADDR
     # # ensures that we don't run into 'Address already in use' errors
     {:ok, socket} = :gen_tcp.listen(6379, [:binary, active: false, reuseaddr: true])
-    {:ok, _client} = :gen_tcp.accept(socket)
+    {:ok, client} = :gen_tcp.accept(socket)
+
+    _data = recv_all(client)
+    :gen_tcp.send(client, "+PONG\r\n")
+  end
+
+  defp recv_all(client, payload \\ []) do
+    case :gen_tcp.recv(client, 0) do
+      {:ok, packet} ->
+        [packet | payload]
+      {:error, :closed} ->
+        Enum.reverse(payload)
+    end
   end
 end
 
