@@ -23,8 +23,13 @@ defmodule Server do
     {:ok, socket} = :gen_tcp.listen(6379, [:binary, active: false, reuseaddr: true])
     {:ok, client} = :gen_tcp.accept(socket)
 
+    handle_client(client)
+  end
+
+  defp handle_client(client) do
     _data = recv_all(client)
     :gen_tcp.send(client, "+PONG\r\n")
+    handle_client(client)
   end
 
   defp recv_all(client, payload \\ []) do
