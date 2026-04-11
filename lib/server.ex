@@ -5,6 +5,8 @@ defmodule Server do
 
   use Application
 
+  alias Redis.Types.Implementations.Array
+
   def start(_type, _args) do
     children = [
       {Server.Memory, %{}},
@@ -51,15 +53,16 @@ defmodule Server do
   end
 
   defp run_command(client, command) do
-    {:ok, command} =
+    {:ok, %Array{value: [command | args]}} =
       Redis.Types.parse_value(command)
 
-    [command | args] = Redis.Types.to_term(command)
-
-    case {String.downcase(command), args} do
+    command
+    |> Redis.Types.to_term()
+    |> String.downcase()
+    |> then(&{&1, args})
+    |> case do
       {"echo", [word]} ->
         word
-        |> Redis.Types.Implementations.BulkString.new()
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
 
@@ -69,8 +72,10 @@ defmodule Server do
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
 
-      {"set", [key, value]} ->
-        Server.Memory.set(key, value)
+      {"set", [key, value | opts]} ->
+        parsed_opts = parse_set_opts(opts)
+
+        Server.Memory.set(key, value, parsed_opts)
 
         "OK"
         |> Redis.Types.Implementations.SimpleString.new()
@@ -79,26 +84,30 @@ defmodule Server do
 
       {"get", [key]} ->
         key
-        |> Server.Memory.get()
+        |> Server.Memory.get(current_datetime: DateTime.utc_now())
         |> case do
-          {:ok, value} ->
-            Redis.Types.Implementations.BulkString.new(value)
-
-          :error ->
+          nil ->
             Redis.Types.Implementations.BulkString.new(nil)
+
+          value ->
+            value
         end
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
     end
   end
-end
 
-defmodule CLI do
-  def main(_args) do
-    # Start the Server application
-    {:ok, _pid} = Application.ensure_all_started(:codecrafters_redis)
-
-    # Run forever
-    Process.sleep(:infinity)
+  defp parse_set_opts(opts) do
+    opts
+    |> Enum.map(&Redis.Types.to_term/1)
+    |> parse_set_opts(Keyword.new())
   end
+
+  defp parse_set_opts(["PX", ms | opts], acc) do
+    acc = Keyword.put(acc, :expiration, {:millisecond, String.to_integer(ms)})
+
+    parse_set_opts(opts, acc)
+  end
+
+  defp parse_set_opts([], acc), do: acc
 end

@@ -3,7 +3,8 @@ defmodule Redis.Types.Behaviour do
 
   @type t() :: module()
 
-  @callback decode(encoded :: String.t()) :: {:ok, Types.t(), rest :: String.t()} | {:error, any()}
+  @callback decode(encoded :: String.t()) ::
+              {:ok, Types.t(), rest :: String.t()} | {:error, any()}
 
   @callback prefix() :: String.t()
 end

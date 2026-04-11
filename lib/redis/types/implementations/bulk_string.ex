@@ -66,6 +66,10 @@ defmodule Redis.Types.Implementations.BulkString do
   defimpl Redis.Types.Protocol do
     def to_term(%@for{value: value}), do: value
 
+    def to_string(%@for{value: nil}) do
+      "#{@for.prefix}#{-1}\r\n"
+    end
+
     def to_string(%@for{value: value}) do
       string_length = byte_size(value)
 
