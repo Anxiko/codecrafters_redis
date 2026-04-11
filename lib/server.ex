@@ -6,6 +6,8 @@ defmodule Server do
   use Application
 
   alias Redis.Types.Implementations.Array
+  alias Redis.Types.Implementations.Integer, as: SimpleInteger
+  alias Redis.Types.Implementations.SimpleError
 
   def start(_type, _args) do
     children = [
@@ -91,6 +93,21 @@ defmodule Server do
 
           value ->
             value
+        end
+        |> Redis.Types.to_string()
+        |> then(&:gen_tcp.send(client, &1))
+
+      {"rpush", [key | elements]} ->
+        key
+        |> Server.Memory.r_push(elements)
+        |> case do
+          {:ok, count} ->
+            SimpleInteger.new(count)
+
+          {:error, error} ->
+            error
+            |> inspect()
+            |> SimpleError.new()
         end
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
