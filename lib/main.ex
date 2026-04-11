@@ -35,21 +35,34 @@ defmodule Server do
   end
 
   defp handle_client(client) do
-    data = recv_all(client)
-    IO.inspect(data, label: "Data from #{inspect(client)}")
-    :gen_tcp.send(client, "+PONG\r\n")
-    handle_client(client)
-  end
-
-  defp recv_all(client, payload \\ []) do
     case :gen_tcp.recv(client, 0) do
-      {:ok, packet} ->
-        [packet | payload]
+      {:ok, command} ->
+        run_command(client, command)
+        handle_client(client)
 
       {:error, :closed} ->
-        payload
-        |> Enum.reverse()
-        |> Enum.join()
+        nil
+    end
+  end
+
+  defp run_command(client, command) do
+    {:ok, command} =
+      Redis.Types.parse_value(command)
+
+    [command | args] = Redis.Types.to_term(command)
+
+    case {String.downcase(command), args} do
+      {"echo", [word]} ->
+        word
+        |> Redis.Types.Implementations.BulkString.new()
+        |> Redis.Types.to_string()
+        |> then(&:gen_tcp.send(client, &1))
+
+      {"ping", []} ->
+        "PONG"
+        |> Redis.Types.Implementations.SimpleString.new()
+        |> Redis.Types.to_string()
+        |> then(&:gen_tcp.send(client, &1))
     end
   end
 end
