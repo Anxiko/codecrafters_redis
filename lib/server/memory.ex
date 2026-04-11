@@ -47,6 +47,16 @@ defmodule Server.Memory do
     )
   end
 
+  @spec l_range(Redis.Types.t(), integer(), integer()) ::
+          {:ok, list(Redis.Types.t())} | {:error, any()}
+  def l_range(key, start, stop) when is_integer(start) and is_integer(stop) do
+    Agent.get(__MODULE__, fn entries ->
+      entries
+      |> Map.get(key)
+      |> do_l_range(start, stop)
+    end)
+  end
+
   @spec do_r_push(entry :: Entry.t() | nil, values :: list(Types.t())) ::
           {:ok, Entry.t(), non_neg_integer()} | {:error, any()}
   defp do_r_push(nil, new_values) do
@@ -68,5 +78,22 @@ defmodule Server.Memory do
 
   defp do_r_push(%Entry{} = entry, _values) do
     {:error, {:non_array_rpush, entry}}
+  end
+
+  @spec do_l_range(entry :: Entry.t() | nil, start :: integer(), stop :: integer()) ::
+          {:ok, list(Redis.Types.t())} | {:error, any()}
+  defp do_l_range(nil, _start, _stop), do: {:ok, []}
+
+  defp do_l_range(%Entry{value: %Array{value: value}}, start, stop)
+       when 0 <= start and start <= stop do
+    {:ok, Enum.slice(value, start..stop)}
+  end
+
+  defp do_l_range(%Entry{value: %Array{}}, _start, _stop) do
+    {:ok, []}
+  end
+
+  defp do_l_range(%Entry{} = entry, _start, _stop) do
+    {:error, {:non_array_lrange, entry}}
   end
 end

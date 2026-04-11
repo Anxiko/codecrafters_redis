@@ -54,12 +54,7 @@ defmodule Redis.Types.Implementations.Array do
     def to_string(%@for{value: value}) do
       count = length(value)
 
-      body =
-        if Enum.empty?(value) do
-          "\r\n"
-        else
-          Enum.map(value, &Redis.Types.Protocol.to_string/1)
-        end
+      body = Enum.map(value, &Redis.Types.Protocol.to_string/1)
 
       "#{@for.prefix()}#{count}\r\n#{body}"
     end
