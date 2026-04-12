@@ -63,34 +63,6 @@ defmodule Server do
     |> String.downcase()
     |> then(&{&1, args})
     |> case do
-      {"echo", [word]} ->
-        word
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
-      {"set", [key, value | opts]} ->
-        parsed_opts = parse_set_opts(opts)
-
-        Server.Memory.set(key, value, parsed_opts)
-
-        "OK"
-        |> Redis.Types.Implementations.SimpleString.new()
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
-      {"get", [key]} ->
-        key
-        |> Server.Memory.get(current_datetime: DateTime.utc_now())
-        |> case do
-          nil ->
-            Redis.Types.Implementations.BulkString.new(nil)
-
-          value ->
-            value
-        end
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
       {<<left_or_right::binary-size(1), "push">>, [key | elements]}
       when left_or_right in ["l", "r"] ->
         left_or_right

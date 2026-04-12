@@ -4,7 +4,10 @@ defmodule Server.Command do
 
   @commands_mapping [
                       Server.Command.Ping,
-                      Server.Command.ListLength
+                      Server.Command.ListLength,
+                      Server.Command.Echo,
+                      Server.Command.Set,
+                      Server.Command.Get,
                     ]
                     |> Enum.flat_map(fn command_module ->
                       command_module.commands()
