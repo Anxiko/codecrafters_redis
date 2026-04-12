@@ -58,8 +58,6 @@ defmodule Server do
     {:ok, %Array{value: [command | args]}} =
       Redis.Types.parse_value(command)
 
-    IO.inspect(client, label: "Client")
-
     command
     |> Redis.Types.to_term()
     |> String.downcase()
@@ -67,12 +65,6 @@ defmodule Server do
     |> case do
       {"echo", [word]} ->
         word
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
-      {"ping", []} ->
-        "PONG"
-        |> Redis.Types.Implementations.SimpleString.new()
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
 

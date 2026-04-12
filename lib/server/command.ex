@@ -3,6 +3,7 @@ defmodule Server.Command do
   @type client() :: :gen_tcp.socket()
 
   @commands_mapping [
+                      Server.Command.Ping,
                       Server.Command.ListLength
                     ]
                     |> Enum.flat_map(fn command_module ->
@@ -15,7 +16,7 @@ defmodule Server.Command do
   @callback execute(client :: client(), command :: String.t(), arguments :: list(Redis.Types.t())) ::
               :ok | {:error, any()}
 
-  @callback commands() :: String.t() | list(String.t())
+  @callback commands() :: list(String.t())
 
   @spec respond(client :: client(), value :: Redis.Types.t()) :: :ok | {:error, any()}
   def respond(client, value) do

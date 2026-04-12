@@ -7,7 +7,7 @@ defmodule Server.Command.ListLength do
   @command "llen"
 
   @impl true
-  def commands, do: @command
+  def commands, do: [@command]
 
   @impl true
   def execute(client, @command, [key]) do
