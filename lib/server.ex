@@ -58,6 +58,8 @@ defmodule Server do
     {:ok, %Array{value: [command | args]}} =
       Redis.Types.parse_value(command)
 
+    IO.inspect(client, label: "Client")
+
     command
     |> Redis.Types.to_term()
     |> String.downcase()
@@ -133,6 +135,19 @@ defmodule Server do
         end
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
+
+      {command, arguments} ->
+        case Server.Command.dispatch(client, command, arguments) do
+          :ok ->
+            :ok
+
+          {:error, error} ->
+            error
+            |> inspect()
+            |> SimpleError.new()
+            |> Redis.Types.to_string()
+            |> then(&:gen_tcp.send(client, &1))
+        end
     end
   end
 

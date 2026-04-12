@@ -30,7 +30,7 @@ defmodule Server.Memory do
     end)
   end
 
-    @spec push(key :: Redis.Types.t(), values :: list(Redis.Types.t()), push_end :: :left | :right) ::
+  @spec push(key :: Redis.Types.t(), values :: list(Redis.Types.t()), push_end :: :left | :right) ::
           {:ok, non_neg_integer()} | {:error, any()}
   def push(key, values, left_or_right) when left_or_right in [:left, :right] do
     Agent.get_and_update(
@@ -54,6 +54,22 @@ defmodule Server.Memory do
       entries
       |> Map.get(key)
       |> do_l_range(start, stop)
+    end)
+  end
+
+  @spec l_len(Redis.Types.t()) :: {:ok, non_neg_integer()} | {:error, any()}
+  def l_len(key) do
+    now = DateTime.utc_now()
+
+    Agent.get(__MODULE__, fn entries ->
+      entries
+      |> Map.get(key)
+      |> Entry.read(current_datetime: now)
+      |> case do
+        nil -> {:ok, 0}
+        %Array{value: value} -> {:ok, length(value)}
+        _ -> {:error, :non_array_llen}
+      end
     end)
   end
 
