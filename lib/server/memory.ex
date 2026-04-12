@@ -30,17 +30,17 @@ defmodule Server.Memory do
     end)
   end
 
-  @spec r_push(key :: Redis.Types.t(), values :: list(Redis.Types.t())) ::
+    @spec push(key :: Redis.Types.t(), values :: list(Redis.Types.t()), push_end :: :left | :right) ::
           {:ok, non_neg_integer()} | {:error, any()}
-  def r_push(key, values) do
+  def push(key, values, left_or_right) when left_or_right in [:left, :right] do
     Agent.get_and_update(
       __MODULE__,
       &Map.get_and_update(&1, key, fn entry_or_nil ->
-        case do_r_push(entry_or_nil, values) do
+        case do_push(entry_or_nil, values, left_or_right) do
           {:ok, entry, count} ->
             {{:ok, count}, entry}
 
-          {:error, {:non_array_rpush, entry}} = error ->
+          {:error, {:non_array_push, entry}} = error ->
             {error, entry}
         end
       end)
@@ -57,9 +57,9 @@ defmodule Server.Memory do
     end)
   end
 
-  @spec do_r_push(entry :: Entry.t() | nil, values :: list(Types.t())) ::
+  @spec do_push(entry :: Entry.t() | nil, values :: list(Types.t()), :left | :right) ::
           {:ok, Entry.t(), non_neg_integer()} | {:error, any()}
-  defp do_r_push(nil, new_values) do
+  defp do_push(nil, new_values, _left_or_right) do
     entry =
       new_values
       |> Array.new()
@@ -68,16 +68,23 @@ defmodule Server.Memory do
     {:ok, entry, length(new_values)}
   end
 
-  defp do_r_push(%Entry{value: %Array{value: old_values} = array} = entry, new_values) do
-    values = old_values ++ new_values
+  defp do_push(%Entry{value: %Array{value: old_values} = array} = entry, new_values, direction) do
+    values =
+      case direction do
+        :right ->
+          old_values ++ new_values
+
+        :left ->
+          Enum.reverse(new_values) ++ old_values
+      end
 
     entry = %{entry | value: %{array | value: values}}
 
     {:ok, entry, length(values)}
   end
 
-  defp do_r_push(%Entry{} = entry, _values) do
-    {:error, {:non_array_rpush, entry}}
+  defp do_push(%Entry{} = entry, _values, _direction) do
+    {:error, {:non_array_push, entry}}
   end
 
   @spec do_l_range(entry :: Entry.t() | nil, start :: integer(), stop :: integer()) ::

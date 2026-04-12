@@ -97,9 +97,14 @@ defmodule Server do
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
 
-      {"rpush", [key | elements]} ->
-        key
-        |> Server.Memory.r_push(elements)
+      {<<left_or_right::binary-size(1), "push">>, [key | elements]}
+      when left_or_right in ["l", "r"] ->
+        left_or_right
+        |> case do
+          "l" -> :left
+          "r" -> :right
+        end
+        |> then(&Server.Memory.push(key, elements, &1))
         |> case do
           {:ok, count} ->
             SimpleInteger.new(count)
@@ -126,7 +131,6 @@ defmodule Server do
             |> inspect()
             |> SimpleError.new()
         end
-        |> IO.inspect(label: "lrange result")
         |> Redis.Types.to_string()
         |> then(&:gen_tcp.send(client, &1))
     end
