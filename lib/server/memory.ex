@@ -84,16 +84,26 @@ defmodule Server.Memory do
           {:ok, list(Redis.Types.t())} | {:error, any()}
   defp do_l_range(nil, _start, _stop), do: {:ok, []}
 
-  defp do_l_range(%Entry{value: %Array{value: value}}, start, stop)
-       when 0 <= start and start <= stop do
-    {:ok, Enum.slice(value, start..stop)}
-  end
+  defp do_l_range(%Entry{value: %Array{value: value}}, start, stop) do
+    array_length = length(value)
+    start = normalize_index(start, array_length)
+    stop = normalize_index(stop, array_length)
 
-  defp do_l_range(%Entry{value: %Array{}}, _start, _stop) do
-    {:ok, []}
+    {:ok, Enum.slice(value, start..stop//1)}
   end
 
   defp do_l_range(%Entry{} = entry, _start, _stop) do
     {:error, {:non_array_lrange, entry}}
   end
+
+  @spec normalize_index(index :: integer(), length :: non_neg_integer()) :: non_neg_integer()
+  defp normalize_index(_index, 0), do: 0
+
+  defp normalize_index(index, length) when index < 0 do
+    max(index + length, 0)
+  end
+
+  defp normalize_index(index, length) when index >= length, do: length - 1
+
+  defp normalize_index(index, _length), do: index
 end
