@@ -14,6 +14,8 @@ defmodule Redis.Types.Implementations.SimpleError do
 
   @spec new(value :: String.t()) :: t()
   def new(value) when is_binary(value) do
+    IO.inspect(value, label: "Error")
+
     %__MODULE__{
       value: value
     }

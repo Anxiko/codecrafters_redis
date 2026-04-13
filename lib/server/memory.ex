@@ -53,6 +53,8 @@ defmodule Server.Memory do
     Agent.get(__MODULE__, fn entries ->
       entries
       |> Map.get(key)
+      |> IO.inspect(label: "Read #{inspect(key)} #{start} -> #{stop}")
+      |> Entry.read()
       |> do_l_range(start, stop)
     end)
   end
@@ -68,8 +70,31 @@ defmodule Server.Memory do
       |> case do
         nil -> {:ok, 0}
         %Array{value: value} -> {:ok, length(value)}
-        _ -> {:error, :non_array_llen}
+        _ -> {:error, :non_array_len}
       end
+    end)
+  end
+
+  @spec pop(key :: Redis.Types.t()) :: {:ok, Redis.Types.t()} | {:error, any()}
+  def pop(key) do
+    now = DateTime.utc_now()
+
+    Agent.get_and_update(__MODULE__, fn entries ->
+      Map.get_and_update(entries, key, fn entry ->
+        case Entry.read(entry, current_datetime: now) do
+          nil ->
+            {{:ok, nil}, entry}
+
+          %Array{value: []} ->
+            {{:ok, nil}, entry}
+
+          %Array{value: [h | t]} = array ->
+            {{:ok, h}, %{entry | value: %{array | value: t}}}
+
+          _non_array ->
+            {{:error, :non_array_pop}, entry}
+        end
+      end)
     end)
   end
 
@@ -103,11 +128,11 @@ defmodule Server.Memory do
     {:error, {:non_array_push, entry}}
   end
 
-  @spec do_l_range(entry :: Entry.t() | nil, start :: integer(), stop :: integer()) ::
+  @spec do_l_range(value :: Redis.Types.t() | nil, start :: integer(), stop :: integer()) ::
           {:ok, list(Redis.Types.t())} | {:error, any()}
   defp do_l_range(nil, _start, _stop), do: {:ok, []}
 
-  defp do_l_range(%Entry{value: %Array{value: value}}, start, stop) do
+  defp do_l_range(%Array{value: value}, start, stop) do
     array_length = length(value)
     start = normalize_index(start, array_length)
     stop = normalize_index(stop, array_length)
@@ -115,8 +140,8 @@ defmodule Server.Memory do
     {:ok, Enum.slice(value, start..stop//1)}
   end
 
-  defp do_l_range(%Entry{} = entry, _start, _stop) do
-    {:error, {:non_array_lrange, entry}}
+  defp do_l_range(_value, _start, _stop) do
+    {:error, :non_array_range}
   end
 
   @spec normalize_index(index :: integer(), length :: non_neg_integer()) :: non_neg_integer()

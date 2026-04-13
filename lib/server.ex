@@ -6,7 +6,6 @@ defmodule Server do
   use Application
 
   alias Redis.Types.Implementations.Array
-  alias Redis.Types.Implementations.Integer, as: SimpleInteger
   alias Redis.Types.Implementations.SimpleError
 
   def start(_type, _args) do
