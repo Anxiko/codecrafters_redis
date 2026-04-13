@@ -53,7 +53,6 @@ defmodule Server.Memory do
     Agent.get(__MODULE__, fn entries ->
       entries
       |> Map.get(key)
-      |> IO.inspect(label: "Read #{inspect(key)} #{start} -> #{stop}")
       |> Entry.read()
       |> do_l_range(start, stop)
     end)
@@ -75,8 +74,11 @@ defmodule Server.Memory do
     end)
   end
 
-  @spec pop(key :: Redis.Types.t()) :: {:ok, Redis.Types.t()} | {:error, any()}
-  def pop(key) do
+  @spec pop(key :: Redis.Types.t(), count :: non_neg_integer() | nil) ::
+          {:ok, Redis.Types.t() | list(Redis.Types.t())} | {:error, any()}
+  @spec pop(key :: Redis.Types.t() | nil) ::
+          {:ok, Redis.Types.t() | list(Redis.Types.t())} | {:error, any()}
+  def pop(key, count \\ nil) when is_nil(count) or (is_integer(count) and count >= 0) do
     now = DateTime.utc_now()
 
     Agent.get_and_update(__MODULE__, fn entries ->
@@ -85,11 +87,18 @@ defmodule Server.Memory do
           nil ->
             {{:ok, nil}, entry}
 
-          %Array{value: []} ->
+          %Array{value: []} when count == nil ->
             {{:ok, nil}, entry}
 
-          %Array{value: [h | t]} = array ->
-            {{:ok, h}, %{entry | value: %{array | value: t}}}
+          %Array{value: [popped | remaining]} = array when count == nil ->
+            {{:ok, popped}, %{entry | value: %{array | value: remaining}}}
+
+          %Array{value: []} ->
+            {{:ok, []}, entry}
+
+          %Array{value: values} = array ->
+            {popped, remain} = Enum.split(values, count)
+            {{:ok, popped}, %{entry | value: %{array | value: remain}}}
 
           _non_array ->
             {{:error, :non_array_pop}, entry}

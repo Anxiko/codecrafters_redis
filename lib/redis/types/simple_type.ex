@@ -12,8 +12,8 @@ defmodule Redis.Types.SimpleType do
       @prefix prefix
 
       @type t() :: %__MODULE__{
-        value: unquote(type)
-      }
+              value: unquote(type)
+            }
 
       @behaviour Redis.Types.Behaviour
 
