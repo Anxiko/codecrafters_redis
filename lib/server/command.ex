@@ -8,6 +8,8 @@ defmodule Server.Command do
                       Server.Command.Echo,
                       Server.Command.Set,
                       Server.Command.Get,
+                      Server.Command.Push,
+                      Server.Command.Range
                     ]
                     |> Enum.flat_map(fn command_module ->
                       command_module.commands()

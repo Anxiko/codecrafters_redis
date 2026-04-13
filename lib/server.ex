@@ -63,43 +63,6 @@ defmodule Server do
     |> String.downcase()
     |> then(&{&1, args})
     |> case do
-      {<<left_or_right::binary-size(1), "push">>, [key | elements]}
-      when left_or_right in ["l", "r"] ->
-        left_or_right
-        |> case do
-          "l" -> :left
-          "r" -> :right
-        end
-        |> then(&Server.Memory.push(key, elements, &1))
-        |> case do
-          {:ok, count} ->
-            SimpleInteger.new(count)
-
-          {:error, error} ->
-            error
-            |> inspect()
-            |> SimpleError.new()
-        end
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
-      {"lrange", [key | opts]} ->
-        {start, stop} = parse_lrange_opts(opts)
-
-        key
-        |> Server.Memory.l_range(start, stop)
-        |> case do
-          {:ok, elements} ->
-            Array.new(elements)
-
-          {:error, error} ->
-            error
-            |> inspect()
-            |> SimpleError.new()
-        end
-        |> Redis.Types.to_string()
-        |> then(&:gen_tcp.send(client, &1))
-
       {command, arguments} ->
         case Server.Command.dispatch(client, command, arguments) do
           :ok ->
@@ -113,28 +76,5 @@ defmodule Server do
             |> then(&:gen_tcp.send(client, &1))
         end
     end
-  end
-
-  defp parse_set_opts(opts) do
-    opts
-    |> Enum.map(&Redis.Types.to_term/1)
-    |> parse_set_opts(Keyword.new())
-  end
-
-  defp parse_set_opts(["PX", ms | opts], acc) do
-    acc = Keyword.put(acc, :expiration, {:millisecond, String.to_integer(ms)})
-
-    parse_set_opts(opts, acc)
-  end
-
-  defp parse_set_opts([], acc), do: acc
-
-  defp parse_lrange_opts(opts) do
-    [start, stop] =
-      opts
-      |> Enum.map(&Redis.Types.to_term/1)
-      |> Enum.map(&String.to_integer/1)
-
-    {start, stop}
   end
 end
