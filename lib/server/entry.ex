@@ -1,44 +1,59 @@
 defmodule Server.Entry do
   defstruct [:value, :inserted_at, :expiration]
 
+  @type duration() :: {:second | :millisecond, non_neg_integer()}
+
   @type t() :: %__MODULE__{
           value: Redis.Types.t(),
           inserted_at: DateTime.t(),
           expiration: Duration.t() | nil
         }
 
-  @spec new(value :: Redis.Types.t(), opts :: Keyword.t()) :: t()
+  @spec new(
+          value :: Redis.Types.t(),
+          opts :: [now: DateTime.t(), expiration: duration() | nil]
+        ) :: t()
   @spec new(value :: Redis.Types.t()) :: t()
   def new(value, opts \\ []) do
-    opts = Keyword.validate!(opts, [:expiration])
+    opts = Keyword.validate!(opts, [:expiration, :now])
 
     expiration =
       opts
       |> Keyword.get(:expiration)
       |> duration()
 
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
+
     %__MODULE__{
       value: value,
-      inserted_at: DateTime.utc_now(),
+      inserted_at: now,
       expiration: expiration
     }
   end
 
-  @spec read(t() | nil, opts :: Keyword.t()) :: Redis.Types.t() | nil
-  @spec read(t() | nil) :: Redis.Types.t() | nil
-  def read(entry, opts \\ [])
+  @spec validate(t() | nil, [now: DateTime.t()]) :: t() | nil
+  def validate(entry, opts \\ [])
 
-  def read(nil, _opts), do: nil
+  def validate(nil, _opts), do: nil
 
-  def read(%__MODULE__{} = entry, opts) do
-    opts = Keyword.validate!(opts, [:current_datetime])
-    now = Keyword.get_lazy(opts, :current_datetime, &DateTime.utc_now/0)
+  def validate(%__MODULE__{} = entry, opts) do
+    opts = Keyword.validate!(opts, [:now])
+    now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
 
     if expired?(entry, now) do
       nil
     else
-      entry.value
+      entry
     end
+  end
+
+  @spec read(t() | nil) :: Redis.Types.t() | nil
+  def read(entry)
+
+  def read(nil), do: nil
+
+  def read(%__MODULE__{} = entry) do
+    entry.value
   end
 
   @spec expired?(t(), DateTime.t()) :: boolean()
@@ -50,6 +65,7 @@ defmodule Server.Entry do
     DateTime.after?(now, expired_at)
   end
 
+  @spec duration(duration() | nil) :: Duration.t()
   defp duration(nil), do: nil
 
   defp duration({:second, seconds}) when is_integer(seconds) and seconds >= 0 do

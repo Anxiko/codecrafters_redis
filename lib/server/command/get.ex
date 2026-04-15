@@ -3,7 +3,7 @@ defmodule Server.Command.Get do
 
   def execute(client, command, [key]) when command in @commands do
     key
-    |> Server.Memory.get(current_datetime: DateTime.utc_now())
+    |> Server.Memory.get()
     |> case do
       nil ->
         Redis.Types.Implementations.BulkString.new(nil)
