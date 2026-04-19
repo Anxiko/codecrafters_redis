@@ -10,6 +10,13 @@ defmodule Server.Command.ListLength do
   def commands, do: [@command]
 
   @impl true
+  @spec execute(any(), any(), any()) ::
+          :ok
+          | {:error,
+             atom()
+             | {:invalid_arguments, any()}
+             | {:invalid_command, any()}
+             | {:timeout, binary() | list()}}
   def execute(client, @command, [key]) do
     key
     |> Server.Memory.l_len()

@@ -7,19 +7,22 @@ defmodule Redis.Types.Implementations.Array do
   defstruct [:value]
 
   @prefix "*"
+  @null_array "-1\r\n"
 
   @type t() :: %__MODULE__{
-          value: list(Types.t())
+          value: list(Types.t()) | nil
         }
 
   @behaviour Redis.Types.Behaviour
 
-  @spec new(maybe_improper_list()) :: Redis.Types.Implementations.Array.t()
-  def new(value) when is_list(value) do
+  @spec new(value :: list(Types.t()) | nil) :: Redis.Types.Implementations.Array.t()
+  def new(value) when is_list(value) or is_nil(value) do
     %__MODULE__{value: value}
   end
 
   @impl true
+  def decode(@prefix <> @null_array <> rest), do: {:ok, new(nil), rest}
+
   def decode(@prefix <> encoded) do
     with {_, true} <- {:valid_string, String.valid?(encoded)},
          {_, {:ok, {count, rest}}} when is_integer(count) <-
@@ -45,11 +48,17 @@ defmodule Redis.Types.Implementations.Array do
     {:error, {:invalid_prefix, invalid}}
   end
 
+  def string_null_array, do: @prefix <> @null_array
+
   @impl true
   def prefix, do: @prefix
 
   defimpl Redis.Types.Protocol do
+    def to_term(%@for{value: nil}), do: nil
+
     def to_term(%@for{value: value}), do: Enum.map(value, &Redis.Types.Protocol.to_term/1)
+
+    def to_string(%@for{value: nil}), do: @for.string_null_array()
 
     def to_string(%@for{value: value}) do
       count = length(value)

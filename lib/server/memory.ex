@@ -4,6 +4,7 @@ defmodule Server.Memory do
   alias Redis.Types
   alias Types.Implementations.Array
   alias Server.Entry
+  alias Server.Queue
 
   @type read_opts() :: [now: DateTime.t(), mapper: (Types.t() | nil -> any())]
   @type write_opts() :: [now: DateTime.t(), expiration: Entry.duration() | nil]
@@ -47,7 +48,7 @@ defmodule Server.Memory do
       key,
       fn
         nil ->
-          {{:ok, length(values)}, Array.new(values)}
+          {{:ok, length(values)}, process_blocked_pops(key, Array.new(values))}
 
         %Array{value: old_values} ->
           values =
@@ -59,7 +60,7 @@ defmodule Server.Memory do
                 Enum.reverse(values) ++ old_values
             end
 
-          {{:ok, length(values)}, Array.new(values)}
+          {{:ok, length(values)}, process_blocked_pops(key, Array.new(values))}
 
         _non_array_entry ->
           {{:error, :non_array_push}, :keep}
@@ -130,6 +131,28 @@ defmodule Server.Memory do
     end
 
     update_key(key, mapper, opts)
+  end
+
+  @spec blocking_pop(key :: Types.t(), timeout :: non_neg_integer() | nil, opts :: read_opts()) ::
+          {:ok, Types.t()} | :blocked
+
+  @spec blocking_pop(key :: Types.t(), timeout :: non_neg_integer() | nil) ::
+          {:ok, Types.t()} | :blocked
+  def blocking_pop(key, timeout, opts \\ []) do
+    client = self()
+
+    update_key(
+      key,
+      fn
+        %Array{value: [value | values]} = array ->
+          {{:ok, value}, %{array | value: values}}
+
+        _ ->
+          Queue.block_on(key, timeout, client)
+          {:block, :keep}
+      end,
+      opts
+    )
   end
 
   @spec read_key(
@@ -237,4 +260,14 @@ defmodule Server.Memory do
   defp normalize_index(index, length) when index >= length, do: length - 1
 
   defp normalize_index(index, _length), do: index
+
+  defp process_blocked_pops(key, %Array{} = array) do
+    case Queue.key_pushed(key, array) do
+      :keep ->
+        array
+
+      {:update, values} ->
+        %{array | value: values}
+    end
+  end
 end
