@@ -16,13 +16,16 @@ defmodule Server.Command.BlockingPop do
               {:ok, value}
 
             :timeout ->
-              {:ok, Array.new(nil)}
+              {:ok, nil}
           end
       end
     else
       {:timeout, _} -> {:error, :invalid_timeout}
     end
     |> case do
+      {:ok, nil} ->
+        Array.new(nil)
+
       {:ok, result} ->
         Array.new([key, result])
 
