@@ -34,7 +34,7 @@ defmodule Server.Queue do
   @impl true
   def handle_cast({:block_on, key, timeout, client}, %__MODULE__{} = state) do
     if timeout != 0 do
-      Process.send_after(self(), {:timeout, key, client}, timeout * 1_000)
+      Process.send_after(self(), {:timeout, key, client}, timeout)
     end
 
     {:noreply, add_blocked(state, key, client)}

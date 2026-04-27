@@ -5,8 +5,7 @@ defmodule Server.Command.BlockingPop do
   alias Redis.Types.Implementations.SimpleError
 
   def execute(client, command, [key, timeout]) when command in @commands do
-    timeout = Redis.Types.to_term(timeout)
-    with {_, {timeout, ""}} when timeout >= 0 <- {:timeout, Integer.parse(timeout)} do
+    with {_, {:ok, timeout}} <- {:timeout, parse_timeout(timeout)} do
       case Server.Memory.blocking_pop(key, timeout) do
         {:ok, result} ->
           {:ok, result}
@@ -33,5 +32,15 @@ defmodule Server.Command.BlockingPop do
         |> SimpleError.new()
     end
     |> then(&Server.Command.respond(client, &1))
+  end
+
+  defp parse_timeout(timeout) do
+    timeout
+    |> Redis.Types.to_term()
+    |> Float.parse()
+    |> case do
+      {timeout, ""} when timeout >= 0 -> {:ok, floor(timeout * 1000)}
+      _ -> {:error, :invalid_timeout}
+    end
   end
 end
