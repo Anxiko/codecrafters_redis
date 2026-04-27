@@ -11,6 +11,7 @@ defmodule Server do
   def start(_type, _args) do
     children = [
       {Server.Memory, %{}},
+      Server.Queue,
       {Task, fn -> Server.listen() end}
     ]
 

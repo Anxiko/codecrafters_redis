@@ -149,7 +149,7 @@ defmodule Server.Memory do
 
         _ ->
           Queue.block_on(key, timeout, client)
-          {:block, :keep}
+          {:blocked, :keep}
       end,
       opts
     )

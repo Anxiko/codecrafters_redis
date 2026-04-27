@@ -12,6 +12,10 @@ defmodule Server.Queue do
           blocked_keys: %{Types.t() => [pid()]}
         }
 
+  def start_link(initial) do
+    GenServer.start_link(__MODULE__, initial, name: __MODULE__)
+  end
+
   @impl true
   def init(_initial) do
     {:ok, %__MODULE__{blocked_keys: %{}}}

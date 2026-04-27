@@ -5,6 +5,7 @@ defmodule Server.Command.BlockingPop do
   alias Redis.Types.Implementations.SimpleError
 
   def execute(client, command, [key, timeout]) when command in @commands do
+    timeout = Redis.Types.to_term(timeout)
     with {_, {timeout, ""}} when timeout >= 0 <- {:timeout, Integer.parse(timeout)} do
       case Server.Memory.blocking_pop(key, timeout) do
         {:ok, result} ->
@@ -24,7 +25,7 @@ defmodule Server.Command.BlockingPop do
     end
     |> case do
       {:ok, result} ->
-        result
+        Array.new([key, result])
 
       {:error, error} ->
         error
